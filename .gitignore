@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Keep the current installable package; older development builds stay local.
+dist/*
+!dist/easyrig-0.8.3.zip
+
+# Blender working files and backups.
+*.blend
+*.blend[0-9]
