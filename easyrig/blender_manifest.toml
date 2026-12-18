@@ -1,0 +1,10 @@
+schema_version = "1.0.0"
+id = "easyrig"
+version = "0.8.3"
+name = "EasyRig"
+tagline = "Human skeletons from editable anatomical landmarks"
+maintainer = "EasyRig"
+type = "add-on"
+tags = ["Rigging"]
+blender_version_min = "4.5.0"
+license = ["SPDX:GPL-3.0-or-later"]
