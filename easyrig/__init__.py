@@ -1,4 +1,4 @@
-bl_info = {"name": "EasyRig", "author": "EasyRig", "version": (0, 8, 3),
+bl_info = {"name": "EasyRig", "author": "EasyRig", "version": (0, 8, 5),
            "blender": (4, 5, 0), "location": "View3D > Sidebar > EasyRig",
            "description": "Esqueleto humano desde referencias", "category": "Rigging"}
 
@@ -8,7 +8,7 @@ from bpy.props import BoolProperty, EnumProperty, PointerProperty, StringPropert
 from mathutils import Vector, Quaternion
 from mathutils.bvhtree import BVHTree
 from bpy_extras import view3d_utils
-from .geometry import section_center, fitted_extremities
+from .geometry import section_center, fitted_extremities, knee_pole_position
 from .placement import mesh_bounds, frontal_point, plane_click, validate_landmark
 from .autodigits import detect_digits
 from . import overlay
@@ -98,9 +98,88 @@ class ER_Marker(bpy.types.PropertyGroup):
         return Matrix.Translation(self.location)
 
 
+CHARACTER_OPTIONS = ('reference_mode','symmetry','fingers','finger_joints','show_finger_refs',
+                     'ik','center','depth','placement','forward')
+
+
+class ER_CharacterState(bpy.types.PropertyGroup):
+    target: PointerProperty(type=bpy.types.Object)
+    rig: PointerProperty(type=bpy.types.Object)
+    points: CollectionProperty(type=ER_Marker)
+    reference_mode: StringProperty(default='BASIC')
+    symmetry: BoolProperty(default=True)
+    fingers: BoolProperty(default=False)
+    finger_joints: BoolProperty(default=False)
+    show_finger_refs: BoolProperty(default=False)
+    ik: BoolProperty(default=True)
+    center: BoolProperty(default=True)
+    depth: BoolProperty(default=True)
+    placement: StringProperty(default='FRONT')
+    forward: StringProperty(default='-Y')
+
+
+def copy_points(source, destination):
+    values = [(point.key,point.location.copy(),point.manual) for point in source]
+    destination.clear()
+    for key,location,manual in values:
+        point = destination.add()
+        point.key,point.location,point.manual = key,location,manual
+
+
+def target_changed(settings, context):
+    if settings.switching_character:
+        return
+    target,previous = settings.target,settings.points_owner
+    if target is not None and target == previous:
+        return
+    settings.switching_character = True
+    try:
+        if previous is not None:
+            state = next((state for state in settings.characters if state.target==previous),None)
+            if state is None:
+                state = settings.characters.add()
+                state.target = previous
+            state.rig = settings.rig
+            copy_points(settings.points,state.points)
+            for name in CHARACTER_OPTIONS:
+                setattr(state,name,getattr(settings,name))
+        settings.points.clear()
+        settings.rig = None
+        settings.editing = False
+        settings.active_key = ''
+        settings.status = ''
+        settings.points_owner = target
+        state = next((state for state in settings.characters if state.target==target),None) if target else None
+        defaults = ER_CharacterState.bl_rna.properties
+        for name in CHARACTER_OPTIONS:
+            setattr(settings,name,getattr(state,name) if state else defaults[name].default)
+        if state:
+            settings.rig = state.rig
+            copy_points(state.points,settings.points)
+    finally:
+        settings.switching_character = False
+    if context and context.screen:
+        for area in context.screen.areas:
+            area.tag_redraw()
+
+
+def initialize_character_state(settings):
+    # Older versions stored one global set. Recover its owner from the generated rig.
+    if settings.points_owner is None and settings.points:
+        owner = None
+        if settings.rig:
+            owner = bpy.data.objects.get(settings.rig.get('easyrig_target',''))
+        settings.points_owner = owner or settings.target
+    if settings.points_owner != settings.target or not settings.target:
+        target_changed(settings,bpy.context)
+
+
 class ER_Settings(bpy.types.PropertyGroup):
     target: PointerProperty(name='Malla humana', type=bpy.types.Object,
-                            poll=lambda self, obj: obj.type == 'MESH')
+                            poll=lambda self, obj: obj.type == 'MESH', update=target_changed)
+    points_owner: PointerProperty(type=bpy.types.Object)
+    characters: CollectionProperty(type=ER_CharacterState)
+    switching_character: BoolProperty(default=False,options={'SKIP_SAVE','HIDDEN'})
     rig: PointerProperty(name='Armadura de EasyRig',type=bpy.types.Object,
                         poll=lambda self,obj:obj.type=='ARMATURE')
     live_update: BoolProperty(name='Actualizar al corregir',default=True)
@@ -143,6 +222,7 @@ class ER_OT_place(bpy.types.Operator):
         if context.area.type != 'VIEW_3D':
             return {'CANCELLED'}
         context.view_layer.update()
+        self.source_target = s.target
         self.matrix = s.target.matrix_world.copy()
         verts, _, faces = mesh_geometry(context, s.target)
         inv = self.matrix.inverted()
@@ -294,6 +374,9 @@ class ER_OT_place(bpy.types.Operator):
         return self.matrix @ local
 
     def modal(self, context, event):
+        if context.scene.easyrig.target != self.source_target:
+            self.dragging = False
+            return self.finish()
         if event.type in {'ESC', 'RIGHTMOUSE'}:
             self.cancel_drag(context)
             return self.finish()
@@ -534,13 +617,7 @@ def build_rig(context):
                         'metacarpal_'+finger+'.'+side if i == 0 else f'{finger}.{i:02}.{side}')
         if s.ik:
             a, k, b = q('hip'), q('knee'), q('ankle')
-            axis = (b-a).normalized()
-            bend = k - (a + axis * (k-a).dot(axis))
-            if bend.length < height * .005:
-                bend = forward - axis * forward.dot(axis)
-            if bend.length < 1e-6:
-                bend = axis.orthogonal()
-            pole = k + bend.normalized() * height * .3
+            pole = knee_pole_position(a,k,b,forward,height)
             poles[side] = pole
             add('foot_IK.'+side, b, b + forward * height*.1, deform=False)
             add('knee_pole.'+side, pole, pole+Vector((0, 0, height*.06)), deform=False)
@@ -788,13 +865,14 @@ class ER_PT_panel(bpy.types.Panel):
                 box.prop(s,'depth')
 
 
-CLASSES = (ER_Marker, ER_Settings, ER_OT_place, ER_OT_detect_digits, ER_OT_build, ER_PT_panel)
+CLASSES = (ER_Marker, ER_CharacterState, ER_Settings, ER_OT_place, ER_OT_detect_digits, ER_OT_build, ER_PT_panel)
 
 
 @bpy.app.handlers.persistent
 def load_markers(_):
     for scene in bpy.data.scenes:
         migrate_markers(scene.easyrig)
+        initialize_character_state(scene.easyrig)
 
 
 def migrate_after_register():

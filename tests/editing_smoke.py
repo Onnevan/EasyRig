@@ -59,6 +59,14 @@ try:
     op.drag_mirrored=True
     point=er.ER_OT_place.click_point(op,context,SimpleNamespace(mouse_x=900,mouse_y=900),region)
     assert (point-Vector((.5,.75,2.4))).length<1e-7
+    # A running drag cannot leak its old marker into the next character.
+    second=bpy.data.objects.new('Another character',s.target.data.copy())
+    bpy.context.scene.collection.objects.link(second)
+    op.dragging=True
+    s.target=second
+    event=SimpleNamespace(type='MOUSEMOVE',value='NOTHING',mouse_x=500,mouse_y=90,alt=False)
+    assert er.ER_OT_place.modal(op,context,event)=={'FINISHED'}
+    assert len(s.points)==0 and not s.editing and not op.dragging
 finally:
     er.view3d_utils.location_3d_to_region_2d=original
     er.view3d_utils.region_2d_to_location_3d=original_project

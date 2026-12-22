@@ -6,7 +6,7 @@ venv/
 
 # Keep the current installable package; older development builds stay local.
 dist/*
-!dist/easyrig-0.8.3.zip
+!dist/easyrig-0.8.5.zip
 
 # Blender working files and backups.
 *.blend

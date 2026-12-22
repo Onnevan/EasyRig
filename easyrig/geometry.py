@@ -2,6 +2,24 @@
 from mathutils import Vector
 
 
+def knee_pole_position(hip,knee,ankle,forward,height):
+    """Keep the bend plane when useful, but always put the pole in front."""
+    axis=ankle-hip
+    if axis.length<1e-8:
+        raise ValueError('Cadera y tobillo no pueden coincidir')
+    axis.normalize()
+    front=forward-axis*forward.dot(axis)
+    if front.length<1e-6:
+        front=forward+axis.orthogonal()*.25
+    front.normalize()
+    bend=knee-(hip+axis*(knee-hip).dot(axis))
+    if bend.dot(front)<0:
+        bend.negate()
+    if bend.length<height*.005 or bend.normalized().dot(front)<.5:
+        bend=front
+    return knee+bend.normalized()*height*.3
+
+
 def fitted_extremities(vertices, wrist, elbow, ankle, forward, height):
     """Local neighbourhood estimates for a relaxed A/T pose, not digit recognition."""
     direction = (wrist-elbow).normalized()

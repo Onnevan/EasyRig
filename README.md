@@ -1,10 +1,10 @@
-# EasyRig 0.8.3
+# EasyRig 0.8.5
 
 Addon para generar un esqueleto humano desde referencias anatómicas. Blender 4.5 o superior. UI en español, en **Vista 3D → barra lateral (N) → EasyRig**.
 
 ## Instalación
 
-En Blender: **Edit → Preferences → Get Extensions → menú de la esquina superior derecha → Install from Disk**, selecciona `dist/easyrig-0.8.3.zip` y habilita EasyRig.
+En Blender: **Edit → Preferences → Get Extensions → menú de la esquina superior derecha → Install from Disk**, selecciona `dist/easyrig-0.8.5.zip` y habilita EasyRig.
 
 ## Detección automática de dedos
 
@@ -92,3 +92,11 @@ El plano de la palma se utiliza para ordenar las cadenas y limitar únicamente l
 En **Editar círculos**, el arrastre es libre en el plano de la vista y mantiene la profundidad inicial del marcador respecto a esa vista. No hace raycast contra la malla, no centra secciones, no limita la posición por anatomía ni proyecta el punto al plano central. Mantiene el desplazamiento del clic dentro del círculo para que no salte al empezar. Orbita la vista y arrastra de nuevo para corregir otra dimensión. Los círculos simétricos editan el punto fuente por reflexión, sin recortar sus coordenadas.
 
 Las referencias movidas a mano quedan marcadas internamente como manuales. Al actualizar, no se recentran ni se someten a los límites anatómicos de la colocación inicial. El rig se sigue actualizando al soltar. Una configuración degenerada, como dos articulaciones coincidentes, puede impedir generar un hueso, pero el marcador se conserva donde lo has dejado. La colocación inicial guiada y **Detectar los cinco dedos** mantienen sus métodos automáticos; repetir la detección sustituye las correcciones manuales de dedos.
+
+## Varios personajes en 0.8.4
+
+Los marcadores, sus correcciones manuales, las opciones de preparación y la armadura asignada se guardan por personaje. Vaciar **Personaje** oculta los círculos inmediatamente y deja el panel sin referencias activas. Elegir otra malla carga únicamente su preparación; si es nueva, empieza sin puntos ni armadura. Al volver al personaje anterior se recuperan sus referencias y su rig. Cambiar de personaje también termina cualquier arrastre activo para evitar escribir en el conjunto equivocado. Al actualizar desde versiones anteriores, se utiliza la etiqueta del rig para recuperar el propietario de los puntos globales, cuando está disponible.
+
+## Controles de rodilla en 0.8.5
+
+Los controles `knee_pole.L/R` se generan siempre delante del personaje según **Frente local**. Una pequeña desviación posterior de la rodilla ya no coloca el control detrás. Se conserva el plano de flexión cuando resulta útil y se usa el frente como referencia en piernas rectas o con desviación lateral. El ángulo del polo IK se recalibra para conservar la postura de reposo al cambiar su posición. Se comprueba con ambos frentes, ambas piernas y personajes rotados.

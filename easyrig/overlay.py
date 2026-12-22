@@ -26,7 +26,7 @@ def draw():
     if not hasattr(context.scene,'easyrig') or context.region.type!='WINDOW':
         return
     s = context.scene.easyrig
-    if not s.editing or context.mode!='OBJECT' or not s.target:
+    if not s.editing or context.mode!='OBJECT' or not s.target or s.points_owner != s.target:
         return
     shader = gpu.shader.from_builtin('UNIFORM_COLOR')
     gpu.state.blend_set('ALPHA')
